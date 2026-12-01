@@ -1,0 +1,22 @@
+
+config_version=5
+
+[application]
+
+config/name="Digimon Virtual Pet 3D"
+run/main_scene="res://scenes/main.tscn"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/resizable=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+
+[application]
+
+config/features=PackedStringArray("4.3", "GL Compatibility")
