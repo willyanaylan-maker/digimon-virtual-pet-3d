@@ -4,13 +4,17 @@ extends Node3D
 const TrainingSystem = preload("res://scripts/training.gd")
 const FeedingSystem = preload("res://systems/feeding.gd")
 const EvolutionSystem = preload("res://systems/evolution.gd")
+const BattleSystem = preload("res://systems/battle.gd")
 
 var training = TrainingSystem.new()
 var feeding = FeedingSystem.new()
 var evolution = EvolutionSystem.new()
+var battle = BattleSystem.new()
 
 var stats_label: Label
 var message_label: Label
+var battle_label: Label
+var battle_active = false
 
 func _ready():
     create_world()
@@ -83,7 +87,7 @@ func create_interface():
 
     var panel = PanelContainer.new()
     panel.position = Vector2(20, 20)
-    panel.custom_minimum_size = Vector2(300, 260)
+    panel.custom_minimum_size = Vector2(320, 390)
     canvas.add_child(panel)
 
     var layout = VBoxContainer.new()
@@ -110,14 +114,32 @@ func create_interface():
     feed_button.pressed.connect(_on_feed_pressed)
     layout.add_child(feed_button)
 
+    var start_button = Button.new()
+    start_button.text = "INICIAR BATALHA"
+    start_button.pressed.connect(_on_start_battle)
+    layout.add_child(start_button)
+
+    var attack_button = Button.new()
+    attack_button.text = "ATACAR"
+    attack_button.pressed.connect(_on_attack_pressed)
+    layout.add_child(attack_button)
+
+    battle_label = Label.new()
+    layout.add_child(battle_label)
+
 func update_interface():
-    stats_label.text = "Força: %d\nFome: %d\nEnergia: %d\nNível: %d\nExperiência: %d/300\nEstágio: %s" % [
+    stats_label.text = "Força: %d\nFome: %d\nEnergia: %d\nNível: %d\nXP: %d\nEstágio: %s" % [
         training.get_strength(),
         feeding.get_hunger(),
         feeding.get_energy(),
         evolution.get_level(),
         evolution.get_experience(),
         evolution.get_stage()
+    ]
+
+    battle_label.text = "Seu HP: %d | Inimigo HP: %d" % [
+        battle.get_player_hp(),
+        battle.get_enemy_hp()
     ]
 
 func _on_train_pressed():
@@ -127,12 +149,41 @@ func _on_train_pressed():
 
     training.train()
     feeding.energy -= 10
-
-    var result = evolution.gain_experience(25)
-    message_label.text = result
-
+    message_label.text = evolution.gain_experience(25)
     update_interface()
 
 func _on_feed_pressed():
     message_label.text = feeding.feed()
+    update_interface()
+
+func _on_start_battle():
+    battle.reset_battle()
+    battle_active = true
+    message_label.text = "Uma batalha começou!"
+    update_interface()
+
+func _on_attack_pressed():
+    if not battle_active:
+        message_label.text = "Inicie uma batalha primeiro!"
+        return
+
+    if battle.is_finished():
+        battle_active = false
+        message_label.text = "Inicie outra batalha!"
+        return
+
+    if feeding.get_energy() < 10:
+        message_label.text = "Sem energia para lutar!"
+        return
+
+    feeding.energy -= 10
+
+    message_label.text = battle.attack(training.get_strength())
+
+    if battle.is_finished():
+        battle_active = false
+
+        if battle.get_enemy_hp() <= 0:
+            message_label.text += "\n" + evolution.gain_experience(50)
+
     update_interface()
