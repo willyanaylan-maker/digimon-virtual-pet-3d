@@ -7,6 +7,10 @@ const EvolutionSystem = preload("res://systems/evolution.gd")
 const BattleSystem = preload("res://systems/battle.gd")
 const MinigameSystem = preload("res://systems/minigame.gd")
 
+const MAX_ENERGY := 100
+const ENERGY_RECOVERY := 2
+const ENERGY_RECOVERY_INTERVAL := 1.0
+
 var training = TrainingSystem.new()
 var feeding = FeedingSystem.new()
 var evolution = EvolutionSystem.new()
@@ -20,6 +24,7 @@ var game_camera: Camera3D
 
 var animation_time := 0.0
 var move_speed := 4.0
+var energy_recovery_timer := 0.0
 
 var move_up := false
 var move_down := false
@@ -439,14 +444,53 @@ func create_interface():
 
 
 # =========================
+# ENERGIA AUTOMATICA
+# =========================
+
+func recover_energy(delta):
+    energy_recovery_timer += delta
+
+    if energy_recovery_timer < ENERGY_RECOVERY_INTERVAL:
+        return
+
+    energy_recovery_timer -= ENERGY_RECOVERY_INTERVAL
+
+    var current_energy = feeding.get_energy()
+
+    if current_energy < MAX_ENERGY:
+        feeding.energy = mini(
+            MAX_ENERGY,
+            current_energy + ENERGY_RECOVERY
+        )
+
+        update_interface()
+
+
+func spend_energy(amount: int) -> bool:
+    var current_energy = feeding.get_energy()
+
+    if current_energy < amount:
+        return false
+
+    feeding.energy = current_energy - amount
+    update_interface()
+
+    return true
+
+
+# =========================
 # INTERFACE E STATUS
 # =========================
 
 func update_interface():
-    stats_label.text = "Forca: %d\nFome: %d\nEnergia: %d\nNivel: %d\nXP: %d\nEstagio: %s" % [
+    if not is_instance_valid(stats_label):
+        return
+
+    stats_label.text = "Forca: %d\nFome: %d\nEnergia: %d/%d\nNivel: %d\nXP: %d\nEstagio: %s" % [
         training.get_strength(),
         feeding.get_hunger(),
         feeding.get_energy(),
+        MAX_ENERGY,
         evolution.get_level(),
         evolution.get_experience(),
         evolution.get_stage()
@@ -461,12 +505,11 @@ func update_interface():
 # =========================
 
 func _on_train_pressed():
-    if feeding.get_energy() < 10:
-        message_label.text = "Seu Digimon precisa comer!"
+    if not spend_energy(10):
+        message_label.text = "Sem energia! Aguarde recuperar."
         return
 
     training.train()
-    feeding.energy -= 10
 
     message_label.text = evolution.gain_experience(25)
     update_interface()
@@ -478,6 +521,7 @@ func _on_train_pressed():
 
 func _on_feed_pressed():
     message_label.text = feeding.feed()
+
     update_interface()
 
 
@@ -531,19 +575,17 @@ func _on_attack_pressed():
         message_label.text = "Aproxime-se do inimigo para atacar!"
         return
 
-    if feeding.get_energy() < 10:
-        message_label.text = "Sem energia para atacar!"
+    if not spend_energy(10):
+        message_label.text = "Sem energia para atacar! Aguarde recuperar."
         return
 
-    feeding.energy -= 10
-
     var enemy_hp = int(nearest_enemy.get_meta("hp"))
-    var damage = max(10, training.get_strength())
+    var damage = maxi(10, training.get_strength())
 
-    enemy_hp = max(0, enemy_hp - damage)
+    enemy_hp = maxi(0, enemy_hp - damage)
     nearest_enemy.set_meta("hp", enemy_hp)
 
-    var health_label = nearest_enemy.get_node("HealthLabel") as Label3D
+    var health_label = nearest_enemy.get_node_or_null("HealthLabel") as Label3D
     var enemy_name = str(nearest_enemy.get_meta("enemy_name"))
 
     if enemy_hp <= 0:
@@ -557,9 +599,15 @@ func _on_attack_pressed():
         if enemies.is_empty():
             battle_active = false
             message_label.text += "\nVoce venceu todas as batalhas!"
+
     else:
-        health_label.text = enemy_name + "\nHP: " + str(enemy_hp)
-        message_label.text = "Voce causou %d de dano!" % damage
+        if is_instance_valid(health_label):
+            health_label.text = enemy_name + "\nHP: " + str(enemy_hp)
+
+        message_label.text = "Voce causou %d de dano em %s!" % [
+            damage,
+            enemy_name
+        ]
 
     update_interface()
 
@@ -585,11 +633,13 @@ func _on_minigame_tap():
 
 
 # =========================
-# ANIMACAO
+# ANIMACAO E RECUPERACAO
 # =========================
 
 func _process(delta):
     animation_time += delta
+
+    recover_energy(delta)
 
     if is_instance_valid(digimon_body):
         digimon_body.position.y = 1.0 + sin(animation_time * 3.0) * 0.08
