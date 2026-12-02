@@ -1,16 +1,23 @@
 
 extends Node3D
 
+const TrainingSystem = preload("res://scripts/training.gd")
+
 var hunger = 100
 var happiness = 100
 var energy = 100
-var level = 1
+var training = TrainingSystem.new()
+
+var stats_label: Label
+var message_label: Label
 
 func _ready():
     create_world()
     create_digimon()
     create_camera()
     create_lighting()
+    create_interface()
+    update_interface()
 
 func create_world():
     var floor = MeshInstance3D.new()
@@ -68,3 +75,49 @@ func create_lighting():
     light.rotation_degrees = Vector3(-45, -30, 0)
     light.light_energy = 1.5
     add_child(light)
+
+func create_interface():
+    var canvas = CanvasLayer.new()
+    add_child(canvas)
+
+    var panel = PanelContainer.new()
+    panel.position = Vector2(20, 20)
+    panel.custom_minimum_size = Vector2(280, 180)
+    canvas.add_child(panel)
+
+    var layout = VBoxContainer.new()
+    panel.add_child(layout)
+
+    var title = Label.new()
+    title.text = "DIGIMON VIRTUAL PET"
+    layout.add_child(title)
+
+    stats_label = Label.new()
+    layout.add_child(stats_label)
+
+    message_label = Label.new()
+    message_label.text = "Seu Digimon está pronto!"
+    layout.add_child(message_label)
+
+    var train_button = Button.new()
+    train_button.text = "TREINAR"
+    train_button.pressed.connect(_on_train_pressed)
+    layout.add_child(train_button)
+
+func update_interface():
+    stats_label.text = "Força: %d\nFome: %d\nEnergia: %d\nFelicidade: %d" % [
+        training.get_strength(),
+        hunger,
+        energy,
+        happiness
+    ]
+
+func _on_train_pressed():
+    if energy < 10:
+        message_label.text = "Seu Digimon precisa descansar!"
+        return
+
+    var result = training.train()
+    energy = max(0, energy - 10)
+    message_label.text = result["message"]
+    update_interface()
