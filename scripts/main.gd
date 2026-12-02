@@ -18,6 +18,9 @@ const ENEMY_SPEED := 1.6
 const ENEMY_ATTACK_DISTANCE := 1.7
 const ENEMY_DETECTION_DISTANCE := 10.0
 
+const POTION_PRICE := 20
+const POTION_HEAL := 30
+
 var training = TrainingSystem.new()
 var feeding = FeedingSystem.new()
 var evolution = EvolutionSystem.new()
@@ -34,6 +37,8 @@ var move_speed := 4.0
 var energy_recovery_timer := 0.0
 
 var player_hp := PLAYER_MAX_HP
+var coins := 30
+var potions := 1
 
 var move_up := false
 var move_down := false
@@ -260,10 +265,7 @@ func create_enemy(enemy_position: Vector3, enemy_name: String, enemy_color: Colo
 # =========================
 
 func update_enemy_ai(delta):
-    if not battle_active:
-        return
-
-    if player_hp <= 0:
+    if not battle_active or player_hp <= 0:
         return
 
     if not is_instance_valid(digimon_root):
@@ -303,7 +305,6 @@ func update_enemy_ai(delta):
 
             if attack_timer <= 0.0:
                 player_take_damage(ENEMY_DAMAGE)
-
                 attack_timer = ENEMY_ATTACK_INTERVAL
 
             enemy.set_meta("attack_timer", attack_timer)
@@ -332,6 +333,40 @@ func player_take_damage(amount: int):
         message_label.text = "SEU DIGIMON FOI DERROTADO!\nToque em INICIAR BATALHA para continuar."
     else:
         message_label.text = "Seu Digimon recebeu %d de dano!" % amount
+
+
+# =========================
+# LOJA E POCOES
+# =========================
+
+func _on_buy_potion():
+    if coins < POTION_PRICE:
+        message_label.text = "Moedas insuficientes! A pocao custa 20 moedas."
+        return
+
+    coins -= POTION_PRICE
+    potions += 1
+
+    message_label.text = "Voce comprou uma pocao!\nPocoes: %d" % potions
+
+    update_interface()
+
+
+func _on_use_potion():
+    if potions <= 0:
+        message_label.text = "Voce nao possui pocoes!"
+        return
+
+    if player_hp >= PLAYER_MAX_HP:
+        message_label.text = "Seu Digimon ja esta com HP cheio!"
+        return
+
+    potions -= 1
+    player_hp = mini(PLAYER_MAX_HP, player_hp + POTION_HEAL)
+
+    message_label.text = "Pocao utilizada! +30 HP."
+
+    update_interface()
 
 
 # =========================
@@ -450,7 +485,7 @@ func create_interface():
 
     var panel = PanelContainer.new()
     panel.position = Vector2(15, 15)
-    panel.custom_minimum_size = Vector2(300, 450)
+    panel.custom_minimum_size = Vector2(300, 500)
     canvas.add_child(panel)
 
     var layout = VBoxContainer.new()
@@ -489,6 +524,20 @@ func create_interface():
 
     battle_label = Label.new()
     layout.add_child(battle_label)
+
+    var shop_title = Label.new()
+    shop_title.text = "LOJA DE ITENS"
+    layout.add_child(shop_title)
+
+    var buy_potion_button = Button.new()
+    buy_potion_button.text = "COMPRAR POCAO - 20 MOEDAS"
+    buy_potion_button.pressed.connect(_on_buy_potion)
+    layout.add_child(buy_potion_button)
+
+    var use_potion_button = Button.new()
+    use_potion_button.text = "USAR POCAO (+30 HP)"
+    use_potion_button.pressed.connect(_on_use_potion)
+    layout.add_child(use_potion_button)
 
     var minigame_title = Label.new()
     minigame_title.text = "MINIJOGO DE REFLEXOS"
@@ -579,7 +628,7 @@ func update_interface():
     if not is_instance_valid(stats_label):
         return
 
-    stats_label.text = "HP: %d/%d\nForca: %d\nFome: %d\nEnergia: %d/%d\nNivel: %d\nXP: %d\nEstagio: %s" % [
+    stats_label.text = "HP: %d/%d\nForca: %d\nFome: %d\nEnergia: %d/%d\nNivel: %d\nXP: %d\nEstagio: %s\nMoedas: %d\nPocoes: %d" % [
         player_hp,
         PLAYER_MAX_HP,
         training.get_strength(),
@@ -588,7 +637,9 @@ func update_interface():
         MAX_ENERGY,
         evolution.get_level(),
         evolution.get_experience(),
-        evolution.get_stage()
+        evolution.get_stage(),
+        coins,
+        potions
     ]
 
     battle_label.text = "Inimigos restantes: %d" % enemies.size()
@@ -696,7 +747,9 @@ func _on_attack_pressed():
     var enemy_name = str(nearest_enemy.get_meta("enemy_name"))
 
     if enemy_hp <= 0:
-        message_label.text = enemy_name + " foi derrotado!\n+50 XP"
+        coins += 10
+
+        message_label.text = enemy_name + " foi derrotado!\n+50 XP\n+10 moedas"
 
         enemies.erase(nearest_enemy)
         nearest_enemy.queue_free()
