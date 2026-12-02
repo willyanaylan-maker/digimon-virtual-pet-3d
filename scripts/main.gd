@@ -323,26 +323,36 @@ func create_enemy(pos: Vector3, enemy_name: String, color: Color, max_health: in
 func update_enemy_ai(delta: float) -> void:
     if not battle_active or hp <= 0 or not is_instance_valid(player):
         return
+
     for enemy in enemies.duplicate():
         if not is_instance_valid(enemy):
             enemies.erase(enemy)
             continue
-        var distance := enemy.global_position.distance_to(player.global_position)
-        var is_boss := bool(enemy.get_meta("is_boss", false))
-        var detection := 18.0 if is_boss else 12.0
+
+        var distance: float = enemy.global_position.distance_to(player.global_position)
+        var is_boss: bool = bool(enemy.get_meta("is_boss", false))
+        var detection: float = 18.0 if is_boss else 12.0
+
         if distance > detection:
             continue
-        var direction := player.global_position - enemy.global_position
+
+        var direction: Vector3 = player.global_position - enemy.global_position
         direction.y = 0.0
+
         if distance > 1.9:
             enemy.global_position += direction.normalized() * (1.25 if is_boss else 1.65) * delta
-            enemy.look_at(Vector3(player.global_position.x, enemy.global_position.y, player.global_position.z), Vector3.UP)
+            enemy.look_at(
+                Vector3(player.global_position.x, enemy.global_position.y, player.global_position.z),
+                Vector3.UP
+            )
         else:
-            var timer := float(enemy.get_meta("attack_timer", 1.5)) - delta
+            var timer: float = float(enemy.get_meta("attack_timer", 1.5)) - delta
+
             if timer <= 0.0:
-                var enemy_damage := int(enemy.get_meta("damage", 8))
+                var enemy_damage: int = int(enemy.get_meta("damage", 8))
                 take_damage(maxi(1, enemy_damage - int(defense / 4)))
                 timer = 1.5
+
             enemy.set_meta("attack_timer", timer)
 
 
