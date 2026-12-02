@@ -1,6 +1,3 @@
-var digimon_body: MeshInstance3D
-var digimon_head: MeshInstance3D
-var animation_time = 0.0
 
 extends Node3D
 
@@ -16,12 +13,17 @@ var evolution = EvolutionSystem.new()
 var battle = BattleSystem.new()
 var minigame = MinigameSystem.new()
 
+var digimon_body: MeshInstance3D
+var digimon_head: MeshInstance3D
+var animation_time := 0.0
+
 var stats_label: Label
 var message_label: Label
 var battle_label: Label
 var minigame_label: Label
-var battle_active = false
-var minigame_rewarded = false
+
+var battle_active := false
+var minigame_rewarded := false
 
 func _ready():
     create_world()
@@ -40,6 +42,7 @@ func create_world():
     var material = StandardMaterial3D.new()
     material.albedo_color = Color(0.15, 0.45, 0.20)
     floor.material_override = material
+    floor.position.y = -0.05
     add_child(floor)
 
 func create_digimon():
@@ -63,8 +66,8 @@ func create_digimon():
     head.material_override = body_material
     add_child(head)
 
-digimon_body = body
-digimon_head = head
+    digimon_body = body
+    digimon_head = head
 
     for side in [-1, 1]:
         var eye = MeshInstance3D.new()
