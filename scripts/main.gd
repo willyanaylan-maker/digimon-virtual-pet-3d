@@ -3,9 +3,11 @@ extends Node3D
 
 const TrainingSystem = preload("res://scripts/training.gd")
 const FeedingSystem = preload("res://systems/feeding.gd")
+const EvolutionSystem = preload("res://systems/evolution.gd")
 
 var training = TrainingSystem.new()
 var feeding = FeedingSystem.new()
+var evolution = EvolutionSystem.new()
 
 var stats_label: Label
 var message_label: Label
@@ -81,7 +83,7 @@ func create_interface():
 
     var panel = PanelContainer.new()
     panel.position = Vector2(20, 20)
-    panel.custom_minimum_size = Vector2(280, 220)
+    panel.custom_minimum_size = Vector2(300, 260)
     canvas.add_child(panel)
 
     var layout = VBoxContainer.new()
@@ -109,10 +111,13 @@ func create_interface():
     layout.add_child(feed_button)
 
 func update_interface():
-    stats_label.text = "Força: %d\nFome: %d\nEnergia: %d" % [
+    stats_label.text = "Força: %d\nFome: %d\nEnergia: %d\nNível: %d\nExperiência: %d/300\nEstágio: %s" % [
         training.get_strength(),
         feeding.get_hunger(),
-        feeding.get_energy()
+        feeding.get_energy(),
+        evolution.get_level(),
+        evolution.get_experience(),
+        evolution.get_stage()
     ]
 
 func _on_train_pressed():
@@ -122,7 +127,10 @@ func _on_train_pressed():
 
     training.train()
     feeding.energy -= 10
-    message_label.text = "Treinamento concluído!"
+
+    var result = evolution.gain_experience(25)
+    message_label.text = result
+
     update_interface()
 
 func _on_feed_pressed():
