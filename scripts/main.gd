@@ -1,3 +1,6 @@
+var digimon_body: MeshInstance3D
+var digimon_head: MeshInstance3D
+var animation_time = 0.0
 
 extends Node3D
 
@@ -46,6 +49,8 @@ func create_digimon():
     body_mesh.height = 1.5
     body.mesh = body_mesh
     body.position.y = 1.0
+digimon_body = body
+digimon_head = head
 
     var body_material = StandardMaterial3D.new()
     body_material.albedo_color = Color(0.1, 0.45, 0.95)
@@ -222,3 +227,13 @@ func _on_minigame_tap():
         message_label.text += "\n" + evolution.gain_experience(50)
 
     update_interface()
+
+func _process(delta):
+    animation_time += delta
+
+    if is_instance_valid(digimon_body):
+        digimon_body.position.y = 1.0 + sin(animation_time * 3.0) * 0.08
+
+    if is_instance_valid(digimon_head):
+        digimon_head.position.y = 2.0 + sin(animation_time * 3.0) * 0.08
+        digimon_head.rotation.y = sin(animation_time * 1.5) * 0.12
