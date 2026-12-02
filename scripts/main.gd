@@ -49,8 +49,6 @@ func create_digimon():
     body_mesh.height = 1.5
     body.mesh = body_mesh
     body.position.y = 1.0
-digimon_body = body
-digimon_head = head
 
     var body_material = StandardMaterial3D.new()
     body_material.albedo_color = Color(0.1, 0.45, 0.95)
@@ -64,6 +62,9 @@ digimon_head = head
     head.position = Vector3(0, 2.0, 0)
     head.material_override = body_material
     add_child(head)
+
+digimon_body = body
+digimon_head = head
 
     for side in [-1, 1]:
         var eye = MeshInstance3D.new()
