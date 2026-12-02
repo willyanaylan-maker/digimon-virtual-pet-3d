@@ -25,12 +25,15 @@ var minigame_label: Label
 var battle_active := false
 var minigame_rewarded := false
 
+
 func _ready():
-    create_world()
-    create_digimon()
+    print("JOGO INICIADO")
+
     create_camera()
     create_lighting()
     create_interface()
+
+    message_label.text = "JOGO INICIADO COM SUCESSO!"
     update_interface()
 
 func create_world():
