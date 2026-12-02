@@ -2,11 +2,10 @@
 extends Node3D
 
 const TrainingSystem = preload("res://scripts/training.gd")
+const FeedingSystem = preload("res://systems/feeding.gd")
 
-var hunger = 100
-var happiness = 100
-var energy = 100
 var training = TrainingSystem.new()
+var feeding = FeedingSystem.new()
 
 var stats_label: Label
 var message_label: Label
@@ -82,7 +81,7 @@ func create_interface():
 
     var panel = PanelContainer.new()
     panel.position = Vector2(20, 20)
-    panel.custom_minimum_size = Vector2(280, 180)
+    panel.custom_minimum_size = Vector2(280, 220)
     canvas.add_child(panel)
 
     var layout = VBoxContainer.new()
@@ -104,20 +103,28 @@ func create_interface():
     train_button.pressed.connect(_on_train_pressed)
     layout.add_child(train_button)
 
+    var feed_button = Button.new()
+    feed_button.text = "COMER"
+    feed_button.pressed.connect(_on_feed_pressed)
+    layout.add_child(feed_button)
+
 func update_interface():
-    stats_label.text = "Força: %d\nFome: %d\nEnergia: %d\nFelicidade: %d" % [
+    stats_label.text = "Força: %d\nFome: %d\nEnergia: %d" % [
         training.get_strength(),
-        hunger,
-        energy,
-        happiness
+        feeding.get_hunger(),
+        feeding.get_energy()
     ]
 
 func _on_train_pressed():
-    if energy < 10:
-        message_label.text = "Seu Digimon precisa descansar!"
+    if feeding.get_energy() < 10:
+        message_label.text = "Seu Digimon precisa comer!"
         return
 
-    var result = training.train()
-    energy = max(0, energy - 10)
-    message_label.text = result["message"]
+    training.train()
+    feeding.energy -= 10
+    message_label.text = "Treinamento concluído!"
+    update_interface()
+
+func _on_feed_pressed():
+    message_label.text = feeding.feed()
     update_interface()
