@@ -34,10 +34,96 @@ func _ready():
     update_interface()
 
 func create_world():
+    # Céu
+    var world_env = WorldEnvironment.new()
+    var environment = Environment.new()
+    environment.background_mode = Environment.BG_SKY
+
+    var sky = Sky.new()
+    var sky_material = ProceduralSkyMaterial.new()
+    sky_material.sky_top_color = Color(0.15, 0.45, 0.85)
+    sky_material.sky_horizon_color = Color(0.65, 0.82, 0.95)
+    sky_material.ground_bottom_color = Color(0.25, 0.35, 0.20)
+    sky_material.ground_horizon_color = Color(0.65, 0.75, 0.60)
+
+    sky.sky_material = sky_material
+    environment.sky = sky
+    environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    environment.ambient_light_color = Color(0.8, 0.85, 1.0)
+    environment.ambient_light_energy = 0.7
+
+    world_env.environment = environment
+    add_child(world_env)
+
+    # Chão de grama
     var floor = MeshInstance3D.new()
     var mesh = PlaneMesh.new()
-    mesh.size = Vector2(20, 20)
+    mesh.size = Vector2(30, 30)
     floor.mesh = mesh
+
+    var grass = StandardMaterial3D.new()
+    grass.albedo_color = Color(0.12, 0.42, 0.16)
+    floor.material_override = grass
+    floor.position.y = -0.05
+    add_child(floor)
+
+    # Árvores
+    create_tree(Vector3(-6, 0, -4))
+    create_tree(Vector3(6, 0, -5))
+    create_tree(Vector3(-8, 0, 3))
+    create_tree(Vector3(8, 0, 3))
+    create_tree(Vector3(-4, 0, -8))
+    create_tree(Vector3(4, 0, -9))
+
+    # Pedras
+    create_rock(Vector3(-3, 0, 3))
+    create_rock(Vector3(4, 0, 2))
+    create_rock(Vector3(-7, 0, -1))
+    create_rock(Vector3(7, 0, -2))
+
+
+func create_tree(tree_position: Vector3):
+    # Tronco
+    var trunk = MeshInstance3D.new()
+    var trunk_mesh = CylinderMesh.new()
+    trunk_mesh.top_radius = 0.22
+    trunk_mesh.bottom_radius = 0.35
+    trunk_mesh.height = 1.8
+    trunk.mesh = trunk_mesh
+
+    var trunk_material = StandardMaterial3D.new()
+    trunk_material.albedo_color = Color(0.35, 0.18, 0.08)
+    trunk.material_override = trunk_material
+    trunk.position = tree_position + Vector3(0, 0.9, 0)
+    add_child(trunk)
+
+    # Copa da árvore
+    var leaves = MeshInstance3D.new()
+    var leaves_mesh = SphereMesh.new()
+    leaves_mesh.radius = 1.0
+    leaves.mesh = leaves_mesh
+
+    var leaves_material = StandardMaterial3D.new()
+    leaves_material.albedo_color = Color(0.05, 0.35, 0.08)
+    leaves.material_override = leaves_material
+    leaves.scale = Vector3(1.2, 1.4, 1.2)
+    leaves.position = tree_position + Vector3(0, 2.3, 0)
+    add_child(leaves)
+
+
+func create_rock(rock_position: Vector3):
+    var rock = MeshInstance3D.new()
+    var rock_mesh = SphereMesh.new()
+    rock_mesh.radius = 0.5
+    rock.mesh = rock_mesh
+
+    var rock_material = StandardMaterial3D.new()
+    rock_material.albedo_color = Color(0.35, 0.38, 0.40)
+    rock.material_override = rock_material
+
+    rock.scale = Vector3(1.4, 0.8, 1.1)
+    rock.position = rock_position + Vector3(0, 0.3, 0)
+    add_child(rock)
 
     var material = StandardMaterial3D.new()
     material.albedo_color = Color(0.15, 0.45, 0.20)
