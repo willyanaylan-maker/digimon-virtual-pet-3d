@@ -34,28 +34,21 @@ func _ready():
     update_interface()
 
 func create_world():
-    # Céu
+    # Fundo azul simples
     var world_env = WorldEnvironment.new()
     var environment = Environment.new()
-    environment.background_mode = Environment.BG_SKY
 
-    var sky = Sky.new()
-    var sky_material = ProceduralSkyMaterial.new()
-    sky_material.sky_top_color = Color(0.15, 0.45, 0.85)
-    sky_material.sky_horizon_color = Color(0.65, 0.82, 0.95)
-    sky_material.ground_bottom_color = Color(0.25, 0.35, 0.20)
-    sky_material.ground_horizon_color = Color(0.65, 0.75, 0.60)
+    environment.background_mode = Environment.BG_COLOR
+    environment.background_color = Color(0.35, 0.65, 0.95)
 
-    sky.sky_material = sky_material
-    environment.sky = sky
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_color = Color(0.8, 0.85, 1.0)
-    environment.ambient_light_energy = 0.7
+    environment.ambient_light_color = Color(1, 1, 1)
+    environment.ambient_light_energy = 1.0
 
     world_env.environment = environment
     add_child(world_env)
 
-    # Chão de grama
+    # Chão verde
     var floor = MeshInstance3D.new()
     var mesh = PlaneMesh.new()
     mesh.size = Vector2(30, 30)
@@ -64,6 +57,7 @@ func create_world():
     var grass = StandardMaterial3D.new()
     grass.albedo_color = Color(0.12, 0.42, 0.16)
     floor.material_override = grass
+
     floor.position.y = -0.05
     add_child(floor)
 
@@ -80,7 +74,6 @@ func create_world():
     create_rock(Vector3(4, 0, 2))
     create_rock(Vector3(-7, 0, -1))
     create_rock(Vector3(7, 0, -2))
-
 
 func create_tree(tree_position: Vector3):
     # Tronco
@@ -109,7 +102,6 @@ func create_tree(tree_position: Vector3):
     leaves.scale = Vector3(1.2, 1.4, 1.2)
     leaves.position = tree_position + Vector3(0, 2.3, 0)
     add_child(leaves)
-
 
 func create_rock(rock_position: Vector3):
     var rock = MeshInstance3D.new()
