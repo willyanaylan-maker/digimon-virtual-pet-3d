@@ -27,31 +27,36 @@ var minigame_rewarded := false
 
 
 func _ready():
-    print("JOGO INICIADO")
+    print("DIGIMON: INICIANDO JOGO")
 
+    create_world()
+    create_digimon()
     create_camera()
     create_lighting()
     create_interface()
 
-    message_label.text = "JOGO INICIADO COM SUCESSO!"
     update_interface()
 
+    print("DIGIMON: JOGO INICIADO")
+
+
+# =========================
+# MUNDO
+# =========================
+
 func create_world():
-    # Fundo azul simples
     var world_env = WorldEnvironment.new()
     var environment = Environment.new()
 
     environment.background_mode = Environment.BG_COLOR
     environment.background_color = Color(0.35, 0.65, 0.95)
-
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_color = Color(1, 1, 1)
+    environment.ambient_light_color = Color.WHITE
     environment.ambient_light_energy = 1.0
 
     world_env.environment = environment
     add_child(world_env)
 
-    # Chão verde
     var floor = MeshInstance3D.new()
     var mesh = PlaneMesh.new()
     mesh.size = Vector2(30, 30)
@@ -60,91 +65,95 @@ func create_world():
     var grass = StandardMaterial3D.new()
     grass.albedo_color = Color(0.12, 0.42, 0.16)
     floor.material_override = grass
-
     floor.position.y = -0.05
     add_child(floor)
 
-    # Árvores
     create_tree(Vector3(-6, 0, -4))
     create_tree(Vector3(6, 0, -5))
     create_tree(Vector3(-8, 0, 3))
     create_tree(Vector3(8, 0, 3))
-    create_tree(Vector3(-4, 0, -8))
-    create_tree(Vector3(4, 0, -9))
 
-    # Pedras
     create_rock(Vector3(-3, 0, 3))
     create_rock(Vector3(4, 0, 2))
-    create_rock(Vector3(-7, 0, -1))
-    create_rock(Vector3(7, 0, -2))
+
 
 func create_tree(tree_position: Vector3):
-    # Tronco
     var trunk = MeshInstance3D.new()
     var trunk_mesh = CylinderMesh.new()
+
     trunk_mesh.top_radius = 0.22
     trunk_mesh.bottom_radius = 0.35
     trunk_mesh.height = 1.8
+
     trunk.mesh = trunk_mesh
 
     var trunk_material = StandardMaterial3D.new()
     trunk_material.albedo_color = Color(0.35, 0.18, 0.08)
+
     trunk.material_override = trunk_material
     trunk.position = tree_position + Vector3(0, 0.9, 0)
     add_child(trunk)
 
-    # Copa da árvore
     var leaves = MeshInstance3D.new()
     var leaves_mesh = SphereMesh.new()
+
     leaves_mesh.radius = 1.0
     leaves.mesh = leaves_mesh
 
     var leaves_material = StandardMaterial3D.new()
     leaves_material.albedo_color = Color(0.05, 0.35, 0.08)
+
     leaves.material_override = leaves_material
     leaves.scale = Vector3(1.2, 1.4, 1.2)
     leaves.position = tree_position + Vector3(0, 2.3, 0)
     add_child(leaves)
 
+
 func create_rock(rock_position: Vector3):
     var rock = MeshInstance3D.new()
     var rock_mesh = SphereMesh.new()
+
     rock_mesh.radius = 0.5
     rock.mesh = rock_mesh
 
     var rock_material = StandardMaterial3D.new()
     rock_material.albedo_color = Color(0.35, 0.38, 0.40)
-    rock.material_override = rock_material
 
+    rock.material_override = rock_material
     rock.scale = Vector3(1.4, 0.8, 1.1)
     rock.position = rock_position + Vector3(0, 0.3, 0)
+
     add_child(rock)
 
-    var material = StandardMaterial3D.new()
-    material.albedo_color = Color(0.15, 0.45, 0.20)
-    floor.material_override = material
-    floor.position.y = -0.05
-    add_child(floor)
+
+# =========================
+# DIGIMON
+# =========================
 
 func create_digimon():
     var body = MeshInstance3D.new()
     var body_mesh = CapsuleMesh.new()
+
     body_mesh.radius = 0.65
     body_mesh.height = 1.5
+
     body.mesh = body_mesh
     body.position.y = 1.0
 
     var body_material = StandardMaterial3D.new()
     body_material.albedo_color = Color(0.1, 0.45, 0.95)
+
     body.material_override = body_material
     add_child(body)
 
     var head = MeshInstance3D.new()
     var head_mesh = SphereMesh.new()
+
     head_mesh.radius = 0.65
     head.mesh = head_mesh
     head.position = Vector3(0, 2.0, 0)
     head.material_override = body_material
+
     add_child(head)
 
     digimon_body = body
@@ -153,35 +162,55 @@ func create_digimon():
     for side in [-1, 1]:
         var eye = MeshInstance3D.new()
         var eye_mesh = SphereMesh.new()
+
         eye_mesh.radius = 0.09
         eye.mesh = eye_mesh
+
         eye.position = Vector3(side * 0.22, 2.1, -0.55)
 
         var eye_material = StandardMaterial3D.new()
         eye_material.albedo_color = Color.BLACK
+
         eye.material_override = eye_material
         add_child(eye)
 
+
+# =========================
+# CAMERA E ILUMINACAO
+# =========================
+
 func create_camera():
     var camera = Camera3D.new()
+
     camera.position = Vector3(0, 3, 7)
     camera.look_at(Vector3(0, 1.3, 0), Vector3.UP)
     camera.current = true
+
     add_child(camera)
+
 
 func create_lighting():
     var light = DirectionalLight3D.new()
+
     light.rotation_degrees = Vector3(-45, -30, 0)
     light.light_energy = 1.5
+
     add_child(light)
+
+
+# =========================
+# INTERFACE
+# =========================
 
 func create_interface():
     var canvas = CanvasLayer.new()
     add_child(canvas)
 
     var panel = PanelContainer.new()
-    panel.position = Vector2(20, 20)
-    panel.custom_minimum_size = Vector2(320, 480)
+
+    panel.position = Vector2(15, 15)
+    panel.custom_minimum_size = Vector2(300, 450)
+
     canvas.add_child(panel)
 
     var layout = VBoxContainer.new()
@@ -195,7 +224,7 @@ func create_interface():
     layout.add_child(stats_label)
 
     message_label = Label.new()
-    message_label.text = "Seu Digimon está pronto!"
+    message_label.text = "Seu Digimon esta pronto!"
     layout.add_child(message_label)
 
     var train_button = Button.new()
@@ -238,8 +267,13 @@ func create_interface():
     tap_button.pressed.connect(_on_minigame_tap)
     layout.add_child(tap_button)
 
+
+# =========================
+# ATUALIZAR INTERFACE
+# =========================
+
 func update_interface():
-    stats_label.text = "Força: %d\nFome: %d\nEnergia: %d\nNível: %d\nXP: %d\nEstágio: %s" % [
+    stats_label.text = "Forca: %d\nFome: %d\nEnergia: %d\nNivel: %d\nXP: %d\nEstagio: %s" % [
         training.get_strength(),
         feeding.get_hunger(),
         feeding.get_energy(),
@@ -255,6 +289,11 @@ func update_interface():
 
     minigame_label.text = "Pontos: %d/10" % minigame.get_score()
 
+
+# =========================
+# TREINAMENTO
+# =========================
+
 func _on_train_pressed():
     if feeding.get_energy() < 10:
         message_label.text = "Seu Digimon precisa comer!"
@@ -262,18 +301,31 @@ func _on_train_pressed():
 
     training.train()
     feeding.energy -= 10
+
     message_label.text = evolution.gain_experience(25)
     update_interface()
+
+
+# =========================
+# ALIMENTACAO
+# =========================
 
 func _on_feed_pressed():
     message_label.text = feeding.feed()
     update_interface()
 
+
+# =========================
+# BATALHA
+# =========================
+
 func _on_start_battle():
     battle.reset_battle()
     battle_active = true
-    message_label.text = "Uma batalha começou!"
+
+    message_label.text = "Uma batalha comecou!"
     update_interface()
+
 
 func _on_attack_pressed():
     if not battle_active:
@@ -290,19 +342,28 @@ func _on_attack_pressed():
         return
 
     feeding.energy -= 10
+
     message_label.text = battle.attack(training.get_strength())
 
     if battle.is_finished():
         battle_active = false
+
         if battle.get_enemy_hp() <= 0:
             message_label.text += "\n" + evolution.gain_experience(50)
 
     update_interface()
 
+
+# =========================
+# MINIJOGO
+# =========================
+
 func _on_start_minigame():
     minigame_rewarded = false
+
     message_label.text = minigame.start_game()
     update_interface()
+
 
 func _on_minigame_tap():
     message_label.text = minigame.tap()
@@ -312,6 +373,11 @@ func _on_minigame_tap():
         message_label.text += "\n" + evolution.gain_experience(50)
 
     update_interface()
+
+
+# =========================
+# ANIMACAO
+# =========================
 
 func _process(delta):
     animation_time += delta
