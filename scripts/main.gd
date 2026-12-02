@@ -5,16 +5,20 @@ const TrainingSystem = preload("res://scripts/training.gd")
 const FeedingSystem = preload("res://systems/feeding.gd")
 const EvolutionSystem = preload("res://systems/evolution.gd")
 const BattleSystem = preload("res://systems/battle.gd")
+const MinigameSystem = preload("res://systems/minigame.gd")
 
 var training = TrainingSystem.new()
 var feeding = FeedingSystem.new()
 var evolution = EvolutionSystem.new()
 var battle = BattleSystem.new()
+var minigame = MinigameSystem.new()
 
 var stats_label: Label
 var message_label: Label
 var battle_label: Label
+var minigame_label: Label
 var battle_active = false
+var minigame_rewarded = false
 
 func _ready():
     create_world()
@@ -87,7 +91,7 @@ func create_interface():
 
     var panel = PanelContainer.new()
     panel.position = Vector2(20, 20)
-    panel.custom_minimum_size = Vector2(320, 390)
+    panel.custom_minimum_size = Vector2(320, 480)
     canvas.add_child(panel)
 
     var layout = VBoxContainer.new()
@@ -127,6 +131,23 @@ func create_interface():
     battle_label = Label.new()
     layout.add_child(battle_label)
 
+    var minigame_title = Label.new()
+    minigame_title.text = "MINIJOGO DE REFLEXOS"
+    layout.add_child(minigame_title)
+
+    minigame_label = Label.new()
+    layout.add_child(minigame_label)
+
+    var start_game_button = Button.new()
+    start_game_button.text = "INICIAR MINIJOGO"
+    start_game_button.pressed.connect(_on_start_minigame)
+    layout.add_child(start_game_button)
+
+    var tap_button = Button.new()
+    tap_button.text = "TOCAR E MARCAR PONTOS"
+    tap_button.pressed.connect(_on_minigame_tap)
+    layout.add_child(tap_button)
+
 func update_interface():
     stats_label.text = "Força: %d\nFome: %d\nEnergia: %d\nNível: %d\nXP: %d\nEstágio: %s" % [
         training.get_strength(),
@@ -141,6 +162,8 @@ func update_interface():
         battle.get_player_hp(),
         battle.get_enemy_hp()
     ]
+
+    minigame_label.text = "Pontos: %d/10" % minigame.get_score()
 
 func _on_train_pressed():
     if feeding.get_energy() < 10:
@@ -177,13 +200,25 @@ func _on_attack_pressed():
         return
 
     feeding.energy -= 10
-
     message_label.text = battle.attack(training.get_strength())
 
     if battle.is_finished():
         battle_active = false
-
         if battle.get_enemy_hp() <= 0:
             message_label.text += "\n" + evolution.gain_experience(50)
+
+    update_interface()
+
+func _on_start_minigame():
+    minigame_rewarded = false
+    message_label.text = minigame.start_game()
+    update_interface()
+
+func _on_minigame_tap():
+    message_label.text = minigame.tap()
+
+    if minigame.is_finished() and not minigame_rewarded:
+        minigame_rewarded = true
+        message_label.text += "\n" + evolution.gain_experience(50)
 
     update_interface()
