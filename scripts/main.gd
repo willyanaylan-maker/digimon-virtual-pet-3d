@@ -11,6 +11,13 @@ const MAX_ENERGY := 100
 const ENERGY_RECOVERY := 2
 const ENERGY_RECOVERY_INTERVAL := 1.0
 
+const PLAYER_MAX_HP := 100
+const ENEMY_DAMAGE := 8
+const ENEMY_ATTACK_INTERVAL := 1.5
+const ENEMY_SPEED := 1.6
+const ENEMY_ATTACK_DISTANCE := 1.7
+const ENEMY_DETECTION_DISTANCE := 10.0
+
 var training = TrainingSystem.new()
 var feeding = FeedingSystem.new()
 var evolution = EvolutionSystem.new()
@@ -25,6 +32,8 @@ var game_camera: Camera3D
 var animation_time := 0.0
 var move_speed := 4.0
 var energy_recovery_timer := 0.0
+
+var player_hp := PLAYER_MAX_HP
 
 var move_up := false
 var move_down := false
@@ -208,6 +217,7 @@ func create_enemy(enemy_position: Vector3, enemy_name: String, enemy_color: Colo
     enemy.position = enemy_position
     enemy.set_meta("hp", 60)
     enemy.set_meta("enemy_name", enemy_name)
+    enemy.set_meta("attack_timer", ENEMY_ATTACK_INTERVAL)
 
     var body = MeshInstance3D.new()
     var body_mesh = SphereMesh.new()
@@ -243,6 +253,85 @@ func create_enemy(enemy_position: Vector3, enemy_name: String, enemy_color: Colo
 
     add_child(enemy)
     enemies.append(enemy)
+
+
+# =========================
+# INTELIGENCIA DOS INIMIGOS
+# =========================
+
+func update_enemy_ai(delta):
+    if not battle_active:
+        return
+
+    if player_hp <= 0:
+        return
+
+    if not is_instance_valid(digimon_root):
+        return
+
+    for enemy in enemies.duplicate():
+        if not is_instance_valid(enemy):
+            continue
+
+        var distance = enemy.global_position.distance_to(
+            digimon_root.global_position
+        )
+
+        if distance > ENEMY_DETECTION_DISTANCE:
+            continue
+
+        var direction = digimon_root.global_position - enemy.global_position
+        direction.y = 0
+
+        if distance > ENEMY_ATTACK_DISTANCE:
+            direction = direction.normalized()
+
+            enemy.global_position += direction * ENEMY_SPEED * delta
+
+            enemy.look_at(
+                Vector3(
+                    digimon_root.global_position.x,
+                    enemy.global_position.y,
+                    digimon_root.global_position.z
+                ),
+                Vector3.UP
+            )
+
+        else:
+            var attack_timer = float(enemy.get_meta("attack_timer"))
+            attack_timer -= delta
+
+            if attack_timer <= 0.0:
+                player_take_damage(ENEMY_DAMAGE)
+
+                attack_timer = ENEMY_ATTACK_INTERVAL
+
+            enemy.set_meta("attack_timer", attack_timer)
+
+
+# =========================
+# VIDA DO JOGADOR
+# =========================
+
+func player_take_damage(amount: int):
+    if player_hp <= 0:
+        return
+
+    player_hp = maxi(0, player_hp - amount)
+
+    update_interface()
+
+    if player_hp <= 0:
+        battle_active = false
+
+        move_up = false
+        move_down = false
+        move_left = false
+        move_right = false
+
+        message_label.text = "SEU DIGIMON FOI DERROTADO!\nToque em INICIAR BATALHA para continuar."
+    else:
+        message_label.text = "Seu Digimon recebeu %d de dano!" % amount
 
 
 # =========================
@@ -306,6 +395,9 @@ func create_movement_button(container, button_text: String, direction: Vector2):
 
 
 func _on_move_button(direction: Vector2, pressed: bool):
+    if player_hp <= 0:
+        return
+
     if direction == Vector2.UP:
         move_up = pressed
     elif direction == Vector2.DOWN:
@@ -320,29 +412,30 @@ func _physics_process(delta):
     if not is_instance_valid(digimon_root):
         return
 
-    var horizontal := 0.0
-    var vertical := 0.0
+    if player_hp > 0:
+        var horizontal := 0.0
+        var vertical := 0.0
 
-    if move_right:
-        horizontal += 1.0
-    if move_left:
-        horizontal -= 1.0
-    if move_down:
-        vertical += 1.0
-    if move_up:
-        vertical -= 1.0
+        if move_right:
+            horizontal += 1.0
+        if move_left:
+            horizontal -= 1.0
+        if move_down:
+            vertical += 1.0
+        if move_up:
+            vertical -= 1.0
 
-    var direction = Vector3(horizontal, 0, vertical)
+        var direction = Vector3(horizontal, 0, vertical)
 
-    if direction.length() > 0:
-        direction = direction.normalized()
+        if direction.length() > 0:
+            direction = direction.normalized()
 
-        digimon_root.position += direction * move_speed * delta
+            digimon_root.position += direction * move_speed * delta
 
-        digimon_root.position.x = clampf(digimon_root.position.x, -13.0, 13.0)
-        digimon_root.position.z = clampf(digimon_root.position.z, -13.0, 13.0)
+            digimon_root.position.x = clampf(digimon_root.position.x, -13.0, 13.0)
+            digimon_root.position.z = clampf(digimon_root.position.z, -13.0, 13.0)
 
-        digimon_root.rotation.y = atan2(direction.x, -direction.z)
+            digimon_root.rotation.y = atan2(direction.x, -direction.z)
 
     update_camera(delta)
 
@@ -486,7 +579,9 @@ func update_interface():
     if not is_instance_valid(stats_label):
         return
 
-    stats_label.text = "Forca: %d\nFome: %d\nEnergia: %d/%d\nNivel: %d\nXP: %d\nEstagio: %s" % [
+    stats_label.text = "HP: %d/%d\nForca: %d\nFome: %d\nEnergia: %d/%d\nNivel: %d\nXP: %d\nEstagio: %s" % [
+        player_hp,
+        PLAYER_MAX_HP,
         training.get_strength(),
         feeding.get_hunger(),
         feeding.get_energy(),
@@ -505,6 +600,10 @@ func update_interface():
 # =========================
 
 func _on_train_pressed():
+    if player_hp <= 0:
+        message_label.text = "Seu Digimon foi derrotado!"
+        return
+
     if not spend_energy(10):
         message_label.text = "Sem energia! Aguarde recuperar."
         return
@@ -521,7 +620,6 @@ func _on_train_pressed():
 
 func _on_feed_pressed():
     message_label.text = feeding.feed()
-
     update_interface()
 
 
@@ -534,8 +632,13 @@ func _on_start_battle():
         message_label.text = "Nao existem inimigos no mapa!"
         return
 
+    if player_hp <= 0:
+        player_hp = PLAYER_MAX_HP
+        message_label.text = "Seu Digimon recuperou toda a vida!"
+    else:
+        message_label.text = "Batalha iniciada! Os inimigos estao vindo!"
+
     battle_active = true
-    message_label.text = "Batalha iniciada! Aproxime-se de um inimigo."
     update_interface()
 
 
@@ -544,6 +647,10 @@ func _on_start_battle():
 # =========================
 
 func _on_attack_pressed():
+    if player_hp <= 0:
+        message_label.text = "Seu Digimon foi derrotado!"
+        return
+
     if not battle_active:
         message_label.text = "Toque em INICIAR BATALHA primeiro!"
         return
@@ -633,17 +740,17 @@ func _on_minigame_tap():
 
 
 # =========================
-# ANIMACAO E RECUPERACAO
+# ANIMACAO E SISTEMAS
 # =========================
 
 func _process(delta):
     animation_time += delta
 
     recover_energy(delta)
+    update_enemy_ai(delta)
 
     if is_instance_valid(digimon_body):
         digimon_body.position.y = 1.0 + sin(animation_time * 3.0) * 0.08
 
     if is_instance_valid(digimon_head):
-        digimon_head.position.y = 2.0 + sin(animation_time * 3.0) * 0.08
-        digimon_head.rotation.y = sin(animation_time * 1.5) * 0.12
+        digimon_head.position.y = 2.0 + sin(animation_time * 1.5) * 0.12
