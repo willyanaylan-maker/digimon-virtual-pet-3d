@@ -34,12 +34,15 @@ var minigame_label: Label
 var battle_active := false
 var minigame_rewarded := false
 
+var enemies: Array[Node3D] = []
+
 
 func _ready():
     print("DIGIMON: INICIANDO JOGO")
 
     create_world()
     create_digimon()
+    create_enemies()
     create_camera()
     create_lighting()
     create_interface()
@@ -135,7 +138,7 @@ func create_rock(rock_position: Vector3):
 
 
 # =========================
-# DIGIMON
+# DIGIMON DO JOGADOR
 # =========================
 
 func create_digimon():
@@ -186,12 +189,63 @@ func create_digimon():
 
 
 # =========================
+# INIMIGOS
+# =========================
+
+func create_enemies():
+    create_enemy(Vector3(3, 0, -3), "Goblimon", Color(0.85, 0.15, 0.12))
+    create_enemy(Vector3(-5, 0, -5), "Betamon", Color(0.1, 0.8, 0.35))
+    create_enemy(Vector3(5, 0, 5), "Dracomon", Color(0.9, 0.45, 0.05))
+
+
+func create_enemy(enemy_position: Vector3, enemy_name: String, enemy_color: Color):
+    var enemy = Node3D.new()
+    enemy.position = enemy_position
+    enemy.set_meta("hp", 60)
+    enemy.set_meta("enemy_name", enemy_name)
+
+    var body = MeshInstance3D.new()
+    var body_mesh = SphereMesh.new()
+
+    body_mesh.radius = 0.75
+    body.mesh = body_mesh
+
+    var material = StandardMaterial3D.new()
+    material.albedo_color = enemy_color
+
+    body.material_override = material
+    body.position.y = 0.9
+    enemy.add_child(body)
+
+    var head = MeshInstance3D.new()
+    var head_mesh = SphereMesh.new()
+
+    head_mesh.radius = 0.45
+    head.mesh = head_mesh
+    head.position.y = 1.65
+    head.material_override = material
+
+    enemy.add_child(head)
+
+    var health_label = Label3D.new()
+    health_label.name = "HealthLabel"
+    health_label.text = enemy_name + "\nHP: 60"
+    health_label.position.y = 2.5
+    health_label.font_size = 48
+    health_label.pixel_size = 0.005
+
+    enemy.add_child(health_label)
+
+    add_child(enemy)
+    enemies.append(enemy)
+
+
+# =========================
 # CAMERA
 # =========================
 
 func create_camera():
     game_camera = Camera3D.new()
-
     game_camera.position = Vector3(0, 4, 7)
     game_camera.current = true
 
@@ -226,20 +280,17 @@ func update_camera(delta):
 
 func create_lighting():
     var light = DirectionalLight3D.new()
-
     light.rotation_degrees = Vector3(-45, -30, 0)
     light.light_energy = 1.5
-
     add_child(light)
 
 
 # =========================
-# CONTROLES DE MOVIMENTO
+# CONTROLES
 # =========================
 
 func create_movement_button(container, button_text: String, direction: Vector2):
     var button = Button.new()
-
     button.text = button_text
     button.custom_minimum_size = Vector2(60, 60)
 
@@ -300,10 +351,8 @@ func create_interface():
     add_child(canvas)
 
     var panel = PanelContainer.new()
-
     panel.position = Vector2(15, 15)
     panel.custom_minimum_size = Vector2(300, 450)
-
     canvas.add_child(panel)
 
     var layout = VBoxContainer.new()
@@ -360,7 +409,8 @@ func create_interface():
     tap_button.pressed.connect(_on_minigame_tap)
     layout.add_child(tap_button)
 
-    # Painel de movimento no canto inferior direito
+    # CONTROLES DE MOVIMENTO
+
     var movement_panel = PanelContainer.new()
 
     movement_panel.anchor_left = 1.0
@@ -379,19 +429,17 @@ func create_interface():
     grid.columns = 3
     movement_panel.add_child(grid)
 
-    # Primeira linha
     grid.add_child(Control.new())
     create_movement_button(grid, "CIMA", Vector2.UP)
     grid.add_child(Control.new())
 
-    # Segunda linha
     create_movement_button(grid, "ESQ", Vector2.LEFT)
     create_movement_button(grid, "BAIXO", Vector2.DOWN)
     create_movement_button(grid, "DIR", Vector2.RIGHT)
 
 
 # =========================
-# ATUALIZAR INTERFACE
+# INTERFACE E STATUS
 # =========================
 
 func update_interface():
@@ -404,11 +452,7 @@ func update_interface():
         evolution.get_stage()
     ]
 
-    battle_label.text = "Seu HP: %d | Inimigo HP: %d" % [
-        battle.get_player_hp(),
-        battle.get_enemy_hp()
-    ]
-
+    battle_label.text = "Inimigos restantes: %d" % enemies.size()
     minigame_label.text = "Pontos: %d/10" % minigame.get_score()
 
 
@@ -438,40 +482,84 @@ func _on_feed_pressed():
 
 
 # =========================
-# BATALHA
+# INICIAR BATALHA
 # =========================
 
 func _on_start_battle():
-    battle.reset_battle()
-    battle_active = true
+    if enemies.is_empty():
+        message_label.text = "Nao existem inimigos no mapa!"
+        return
 
-    message_label.text = "Uma batalha comecou!"
+    battle_active = true
+    message_label.text = "Batalha iniciada! Aproxime-se de um inimigo."
     update_interface()
 
 
+# =========================
+# ATACAR INIMIGO
+# =========================
+
 func _on_attack_pressed():
     if not battle_active:
-        message_label.text = "Inicie uma batalha primeiro!"
+        message_label.text = "Toque em INICIAR BATALHA primeiro!"
         return
 
-    if battle.is_finished():
+    if not is_instance_valid(digimon_root):
+        return
+
+    var nearest_enemy: Node3D = null
+    var nearest_distance := INF
+
+    for enemy in enemies:
+        if not is_instance_valid(enemy):
+            continue
+
+        var distance = digimon_root.global_position.distance_to(
+            enemy.global_position
+        )
+
+        if distance < nearest_distance:
+            nearest_distance = distance
+            nearest_enemy = enemy
+
+    if nearest_enemy == null:
+        message_label.text = "Todos os inimigos foram derrotados!"
         battle_active = false
-        message_label.text = "Inicie outra batalha!"
+        return
+
+    if nearest_distance > 3.5:
+        message_label.text = "Aproxime-se do inimigo para atacar!"
         return
 
     if feeding.get_energy() < 10:
-        message_label.text = "Sem energia para lutar!"
+        message_label.text = "Sem energia para atacar!"
         return
 
     feeding.energy -= 10
 
-    message_label.text = battle.attack(training.get_strength())
+    var enemy_hp = int(nearest_enemy.get_meta("hp"))
+    var damage = max(10, training.get_strength())
 
-    if battle.is_finished():
-        battle_active = false
+    enemy_hp = max(0, enemy_hp - damage)
+    nearest_enemy.set_meta("hp", enemy_hp)
 
-        if battle.get_enemy_hp() <= 0:
-            message_label.text += "\n" + evolution.gain_experience(50)
+    var health_label = nearest_enemy.get_node("HealthLabel") as Label3D
+    var enemy_name = str(nearest_enemy.get_meta("enemy_name"))
+
+    if enemy_hp <= 0:
+        message_label.text = enemy_name + " foi derrotado!\n+50 XP"
+
+        enemies.erase(nearest_enemy)
+        nearest_enemy.queue_free()
+
+        message_label.text += "\n" + evolution.gain_experience(50)
+
+        if enemies.is_empty():
+            battle_active = false
+            message_label.text += "\nVoce venceu todas as batalhas!"
+    else:
+        health_label.text = enemy_name + "\nHP: " + str(enemy_hp)
+        message_label.text = "Voce causou %d de dano!" % damage
 
     update_interface()
 
@@ -482,7 +570,6 @@ func _on_attack_pressed():
 
 func _on_start_minigame():
     minigame_rewarded = false
-
     message_label.text = minigame.start_game()
     update_interface()
 
