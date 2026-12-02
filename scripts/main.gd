@@ -13,9 +13,18 @@ var evolution = EvolutionSystem.new()
 var battle = BattleSystem.new()
 var minigame = MinigameSystem.new()
 
+var digimon_root: Node3D
 var digimon_body: MeshInstance3D
 var digimon_head: MeshInstance3D
+var game_camera: Camera3D
+
 var animation_time := 0.0
+var move_speed := 4.0
+
+var move_up := false
+var move_down := false
+var move_left := false
+var move_right := false
 
 var stats_label: Label
 var message_label: Label
@@ -84,7 +93,6 @@ func create_tree(tree_position: Vector3):
     trunk_mesh.top_radius = 0.22
     trunk_mesh.bottom_radius = 0.35
     trunk_mesh.height = 1.8
-
     trunk.mesh = trunk_mesh
 
     var trunk_material = StandardMaterial3D.new()
@@ -131,6 +139,9 @@ func create_rock(rock_position: Vector3):
 # =========================
 
 func create_digimon():
+    digimon_root = Node3D.new()
+    add_child(digimon_root)
+
     var body = MeshInstance3D.new()
     var body_mesh = CapsuleMesh.new()
 
@@ -144,7 +155,7 @@ func create_digimon():
     body_material.albedo_color = Color(0.1, 0.45, 0.95)
 
     body.material_override = body_material
-    add_child(body)
+    digimon_root.add_child(body)
 
     var head = MeshInstance3D.new()
     var head_mesh = SphereMesh.new()
@@ -154,7 +165,7 @@ func create_digimon():
     head.position = Vector3(0, 2.0, 0)
     head.material_override = body_material
 
-    add_child(head)
+    digimon_root.add_child(head)
 
     digimon_body = body
     digimon_head = head
@@ -165,29 +176,53 @@ func create_digimon():
 
         eye_mesh.radius = 0.09
         eye.mesh = eye_mesh
-
         eye.position = Vector3(side * 0.22, 2.1, -0.55)
 
         var eye_material = StandardMaterial3D.new()
         eye_material.albedo_color = Color.BLACK
 
         eye.material_override = eye_material
-        add_child(eye)
+        digimon_root.add_child(eye)
 
 
 # =========================
-# CAMERA E ILUMINACAO
+# CAMERA
 # =========================
 
 func create_camera():
-    var camera = Camera3D.new()
+    game_camera = Camera3D.new()
 
-    camera.position = Vector3(0, 3, 7)
-    camera.look_at(Vector3(0, 1.3, 0), Vector3.UP)
-    camera.current = true
+    game_camera.position = Vector3(0, 4, 7)
+    game_camera.current = true
 
-    add_child(camera)
+    add_child(game_camera)
 
+    game_camera.look_at(Vector3(0, 1.3, 0), Vector3.UP)
+
+
+func update_camera(delta):
+    if not is_instance_valid(game_camera):
+        return
+
+    if not is_instance_valid(digimon_root):
+        return
+
+    var target_position = digimon_root.global_position + Vector3(0, 4, 7)
+
+    game_camera.global_position = game_camera.global_position.lerp(
+        target_position,
+        minf(delta * 5.0, 1.0)
+    )
+
+    game_camera.look_at(
+        digimon_root.global_position + Vector3(0, 1.2, 0),
+        Vector3.UP
+    )
+
+
+# =========================
+# ILUMINACAO
+# =========================
 
 func create_lighting():
     var light = DirectionalLight3D.new()
@@ -196,6 +231,64 @@ func create_lighting():
     light.light_energy = 1.5
 
     add_child(light)
+
+
+# =========================
+# CONTROLES DE MOVIMENTO
+# =========================
+
+func create_movement_button(container, button_text: String, direction: Vector2):
+    var button = Button.new()
+
+    button.text = button_text
+    button.custom_minimum_size = Vector2(60, 60)
+
+    button.button_down.connect(_on_move_button.bind(direction, true))
+    button.button_up.connect(_on_move_button.bind(direction, false))
+
+    container.add_child(button)
+
+
+func _on_move_button(direction: Vector2, pressed: bool):
+    if direction == Vector2.UP:
+        move_up = pressed
+    elif direction == Vector2.DOWN:
+        move_down = pressed
+    elif direction == Vector2.LEFT:
+        move_left = pressed
+    elif direction == Vector2.RIGHT:
+        move_right = pressed
+
+
+func _physics_process(delta):
+    if not is_instance_valid(digimon_root):
+        return
+
+    var horizontal := 0.0
+    var vertical := 0.0
+
+    if move_right:
+        horizontal += 1.0
+    if move_left:
+        horizontal -= 1.0
+    if move_down:
+        vertical += 1.0
+    if move_up:
+        vertical -= 1.0
+
+    var direction = Vector3(horizontal, 0, vertical)
+
+    if direction.length() > 0:
+        direction = direction.normalized()
+
+        digimon_root.position += direction * move_speed * delta
+
+        digimon_root.position.x = clampf(digimon_root.position.x, -13.0, 13.0)
+        digimon_root.position.z = clampf(digimon_root.position.z, -13.0, 13.0)
+
+        digimon_root.rotation.y = atan2(direction.x, -direction.z)
+
+    update_camera(delta)
 
 
 # =========================
@@ -266,6 +359,35 @@ func create_interface():
     tap_button.text = "TOCAR E MARCAR PONTOS"
     tap_button.pressed.connect(_on_minigame_tap)
     layout.add_child(tap_button)
+
+    # Painel de movimento no canto inferior direito
+    var movement_panel = PanelContainer.new()
+
+    movement_panel.anchor_left = 1.0
+    movement_panel.anchor_top = 1.0
+    movement_panel.anchor_right = 1.0
+    movement_panel.anchor_bottom = 1.0
+
+    movement_panel.offset_left = -220
+    movement_panel.offset_top = -155
+    movement_panel.offset_right = -15
+    movement_panel.offset_bottom = -15
+
+    canvas.add_child(movement_panel)
+
+    var grid = GridContainer.new()
+    grid.columns = 3
+    movement_panel.add_child(grid)
+
+    # Primeira linha
+    grid.add_child(Control.new())
+    create_movement_button(grid, "CIMA", Vector2.UP)
+    grid.add_child(Control.new())
+
+    # Segunda linha
+    create_movement_button(grid, "ESQ", Vector2.LEFT)
+    create_movement_button(grid, "BAIXO", Vector2.DOWN)
+    create_movement_button(grid, "DIR", Vector2.RIGHT)
 
 
 # =========================
